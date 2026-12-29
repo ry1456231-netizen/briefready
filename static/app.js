@@ -51,7 +51,6 @@
     verifyLine: $("verifyLine"),
     verifyText: $("verifyText"),
     assistantSummary: $("assistantSummary"),
-    replyModelTag: $("replyModelTag"),
     guardrailNotice: $("guardrailNotice"),
     sourceDisplay: $("sourceDisplay"),
     editSourceBtn: $("editSourceBtn"),
@@ -260,7 +259,6 @@
     updateCounts();
 
     const v = state.data.verification || { verified_quotes: 0, total_quoted: 0, downgraded_count: 0 };
-    els.replyModelTag.textContent = state.data.mode === "ai" ? state.data.model : "Demo mode";
 
     if (v.downgraded_count > 0) {
       els.verifyLine.classList.add("has-warning");

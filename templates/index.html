@@ -25,16 +25,6 @@
 
       <div class="topbar-right">
         <a href="/" class="btn btn-quiet">Overview</a>
-        <span
-          id="engineStatus"
-          class="engine-status {% if engine.ai_configured %}is-live{% else %}is-demo{% endif %}"
-          title="{% if engine.ai_configured %}Using {{ engine.provider|capitalize }} {{ engine.model }} via server .env{% else %}Offline heuristic demo mode — add GEMINI_API_KEY or OPENAI_API_KEY in .env for live AI{% endif %}"
-        >
-          <span class="dot" aria-hidden="true"></span>
-          <span id="engineStatusText">
-            {% if engine.ai_configured %}Live<span class="engine-model"> · {{ engine.model }}</span>{% else %}Demo<span class="engine-model"> mode</span>{% endif %}
-          </span>
-        </span>
         <button type="button" id="resetBtn" class="btn btn-quiet" hidden>New chat</button>
       </div>
     </div>
@@ -70,14 +60,14 @@
 
         <div class="composer-toolbar">
           <div class="toolbar-left">
-            <label class="mode-picker" title="Choose analysis engine">
+            <label class="mode-picker" title="Choose analysis mode">
               <span class="mode-dot {% if engine.ai_configured %}is-live{% else %}is-demo{% endif %}" id="modeDot"></span>
               <select id="modeSelect" class="mode-select" aria-label="Analysis mode">
                 {% if engine.ai_configured %}
-                <option value="auto" selected>Live AI · {{ engine.model }}</option>
-                <option value="demo">Instant demo</option>
+                <option value="auto" selected>Smart review</option>
+                <option value="demo">Quick demo</option>
                 {% else %}
-                <option value="demo" selected>Demo analyzer</option>
+                <option value="demo" selected>Quick demo</option>
                 {% endif %}
               </select>
             </label>
@@ -195,7 +185,6 @@
               <div class="msg-bubble bubble-assistant">
                 <div class="msg-meta-row">
                   <span class="msg-sender">BriefReady</span>
-                  <span class="msg-model" id="replyModelTag">Ready</span>
                 </div>
                 <p id="assistantSummary" class="assistant-summary"></p>
                 <div id="guardrailNotice" class="guardrail-notice" hidden></div>

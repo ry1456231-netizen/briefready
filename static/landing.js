@@ -411,7 +411,7 @@ function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { scrollYProgress } = useScroll();
   const topProgress = useSpring(scrollYProgress, { stiffness: 200, damping: 30, restDelta: 0.001 });
-  const engine = window.__BRIEFREADY_ENGINE__ || { ai_configured: false, model: "gemini-3.5-flash-lite" };
+  const engine = window.__BRIEFREADY_ENGINE__ || { ai_configured: false };
   const closeMenu = () => setMenuOpen(false);
 
   return html`
@@ -546,7 +546,7 @@ function App() {
                 transition=${{ duration: 0.5, delay: 0.34 }}
               >
                 <span>
-                  ${engine.ai_configured ? `Live AI ready (${engine.model})` : "Instant demo mode ready"}
+                  ${engine.ai_configured ? "Ready to try" : "Instant demo ready"}
                 </span>
                 <span>·</span>
                 <span>No sign-up required</span>
