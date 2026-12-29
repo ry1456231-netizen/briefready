@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady — Live Workspace</title>
+  <meta name="description" content="Turn a vague client message into a clear, editable project brief—without guessing." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand" id="brandLink" title="Back to BriefReady overview">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <path d="M5 7h14M5 12h10M5 17h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+            <circle cx="17.5" cy="17" r="2.6" fill="#10B981"/>
+          </svg>
+        </span>
+        <span class="brand-name">BriefReady</span>
+      </a>
+
+      <div class="topbar-right">
+        <a href="/" class="btn btn-quiet">Overview</a>
+        <span
+          id="engineStatus"
+          class="engine-status {% if engine.ai_configured %}is-live{% else %}is-demo{% endif %}"
+          title="{% if engine.ai_configured %}Using {{ engine.provider|capitalize }} {{ engine.model }} via server .env{% else %}Offline heuristic demo mode — add GEMINI_API_KEY or OPENAI_API_KEY in .env for live AI{% endif %}"
+        >
+          <span class="dot" aria-hidden="true"></span>
+          <span id="engineStatusText">
+            {% if engine.ai_configured %}Live<span class="engine-model"> · {{ engine.model }}</span>{% else %}Demo<span class="engine-model"> mode</span>{% endif %}
+          </span>
+        </span>
+        <button type="button" id="resetBtn" class="btn btn-quiet" hidden>New chat</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Step 1: Modern Centered AI Composer (Claude / Perplexity inspired) -->
+    <section id="composerView" class="composer-view">
+      <div class="intro">
+        <h1>What did your client ask for?</h1>
+        <p>
+          Paste a chat or email request below. I’ll separate what’s
+          <span class="mark-word is-confirmed">confirmed</span>,
+          <span class="mark-word is-unclear">unclear</span>, and
+          <span class="mark-word is-missing">missing</span>—with exact quotes.
+        </p>
+      </div>
+
+      <div class="composer-shell" id="composerShell">
+        <label for="requestInput" class="sr-only">Paste client message</label>
+        <textarea
+          id="requestInput"
+          class="composer-textarea"
+          rows="3"
+          maxlength="8000"
+          placeholder="Paste a client email or chat message… e.g. “Build a modern website quickly”"
+        ></textarea>
+
+        <div id="composerError" class="composer-error" role="alert" hidden>
+          <span id="composerErrorText"></span>
+          <button type="button" id="fallbackDemoBtn" class="link-btn" hidden>Try demo mode</button>
+        </div>
+
+        <div class="composer-toolbar">
+          <div class="toolbar-left">
+            <label class="mode-picker" title="Choose analysis engine">
+              <span class="mode-dot {% if engine.ai_configured %}is-live{% else %}is-demo{% endif %}" id="modeDot"></span>
+              <select id="modeSelect" class="mode-select" aria-label="Analysis mode">
+                {% if engine.ai_configured %}
+                <option value="auto" selected>Live AI · {{ engine.model }}</option>
+                <option value="demo">Instant demo</option>
+                {% else %}
+                <option value="demo" selected>Demo analyzer</option>
+                {% endif %}
+              </select>
+            </label>
+            <span id="charCount" class="char-counter" hidden>0 / 8,000</span>
+          </div>
+
+          <div class="toolbar-right">
+            <span class="kbd-hint">Ctrl + Enter</span>
+            <button
+              type="button"
+              id="analyzeBtn"
+              class="send-btn"
+              aria-label="Review request"
+              title="Review request"
+              disabled
+            >
+              <span class="send-spinner" aria-hidden="true" hidden></span>
+              <svg class="send-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 19V5m0 0-6 6m6-6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clean starter chips underneath -->
+      <div class="starter-chips" aria-label="Example client messages">
+        {% for sample in samples %}
+        <button
+          type="button"
+          class="starter-chip"
+          data-sample-text="{{ sample.text }}"
+        >
+          <span class="starter-tag">{{ sample.channel }}</span>
+          <span>{{ sample.label }}</span>
+        </button>
+        {% endfor %}
+      </div>
+
+      <p class="composer-note">
+        Zero silent assumptions · Missing details stay marked <em>To be confirmed</em> · No client data stored.
+      </p>
+    </section>
+
+    <!-- Step 2: Modern Split-Pane Chat Thread + Live Artifact Workspace -->
+    <section id="workspaceView" class="workspace-view" hidden>
+      <!-- Compact Summary Strip -->
+      <div class="summary-bar">
+        <div class="summary-counts">
+          <button type="button" class="count-btn is-active" data-filter="All">
+            All <span class="count-num" id="countAll">0</span>
+          </button>
+          <button type="button" class="count-btn" data-filter="Confirmed">
+            <span class="swatch sw-confirmed"></span>
+            Confirmed <span class="count-num" id="countConfirmed">0</span>
+          </button>
+          <button type="button" class="count-btn" data-filter="Unclear">
+            <span class="swatch sw-unclear"></span>
+            Unclear <span class="count-num" id="countUnclear">0</span>
+          </button>
+          <button type="button" class="count-btn" data-filter="Missing">
+            <span class="swatch sw-missing"></span>
+            Missing <span class="count-num" id="countMissing">0</span>
+          </button>
+        </div>
+
+        <div class="verify-line" id="verifyLine">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3 4 6v6c0 5 3.4 8.5 8 9 4.6-.5 8-4 8-9V6l-8-3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="verifyText">Quotes verified</span>
+        </div>
+      </div>
+
+      <!-- Split Pane: Left Chat Thread | Right Artifact Sheet -->
+      <div class="workspace-grid">
+        <!-- Left: Conversational Review Thread -->
+        <aside class="chat-column">
+          <div class="chat-thread">
+            <!-- User / Client Message Bubble -->
+            <div class="msg msg-user">
+              <div class="msg-avatar avatar-user" aria-hidden="true">You</div>
+              <div class="msg-bubble bubble-user">
+                <div class="msg-meta-row">
+                  <span class="msg-sender">Pasted client message</span>
+                  <button type="button" id="editSourceBtn" class="link-btn">Edit</button>
+                </div>
+
+                <div id="sourceDisplay" class="source-body"></div>
+
+                <div id="sourceEditWrap" class="source-edit" hidden>
+                  <textarea id="sourceEditInput" class="composer-textarea compact" rows="5" maxlength="8000"></textarea>
+                  <div class="source-edit-actions">
+                    <button type="button" id="cancelSourceEditBtn" class="btn btn-quiet">Cancel</button>
+                    <button type="button" id="reanalyzeBtn" class="btn btn-primary btn-sm">Re-review</button>
+                  </div>
+                </div>
+
+                <div class="source-key">
+                  <span><span class="swatch sw-confirmed"></span>Confirmed quote</span>
+                  <span><span class="swatch sw-unclear"></span>Unclear wording</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- BriefReady Assistant Synthesis Bubble -->
+            <div class="msg msg-assistant">
+              <div class="msg-avatar avatar-assistant" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                  <path d="M5 7h14M5 12h10M5 17h6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                  <circle cx="17.5" cy="17" r="2.7" fill="#10B981"/>
+                </svg>
+              </div>
+              <div class="msg-bubble bubble-assistant">
+                <div class="msg-meta-row">
+                  <span class="msg-sender">BriefReady</span>
+                  <span class="msg-model" id="replyModelTag">Ready</span>
+                </div>
+                <p id="assistantSummary" class="assistant-summary"></p>
+                <div id="guardrailNotice" class="guardrail-notice" hidden></div>
+                <div class="quick-jumps">
+                  <button type="button" class="jump-chip" data-jump-tab="brief">Open draft brief →</button>
+                  <button type="button" class="jump-chip" data-jump-tab="questions">Draft client reply →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Follow-Up Composer (paste revised message to re-review) -->
+          <div class="followup-composer" id="followupShell">
+            <label for="followupInput" class="sr-only">Paste another or updated client message</label>
+            <textarea
+              id="followupInput"
+              class="followup-textarea"
+              rows="1"
+              maxlength="8000"
+              placeholder="Paste a new or updated client message…"
+            ></textarea>
+            <button
+              type="button"
+              id="followupBtn"
+              class="send-btn send-btn-sm"
+              aria-label="Review new message"
+              title="Review new message"
+              disabled
+            >
+              <span class="send-spinner" aria-hidden="true" hidden></span>
+              <svg class="send-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 19V5m0 0-6 6m6-6 6 6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Right: Artifact Panel -->
+        <section class="panel output-panel">
+          <div class="tabs" role="tablist" aria-label="BriefReady artifact views">
+            <button type="button" class="tab is-active" role="tab" aria-selected="true" data-tab="review">
+              Breakdown
+            </button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="brief">
+              Draft brief
+              <span class="tab-meta" id="tabMetaTbc">0 TBC</span>
+            </button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="questions">
+              Questions to send
+              <span class="tab-meta" id="tabMetaQuestions">0</span>
+            </button>
+          </div>
+
+          <!-- Tab 1: Breakdown with clickable citations -->
+          <div class="tab-content" id="panel-review" role="tabpanel">
+            <div id="itemsList" class="items-list"></div>
+          </div>
+
+          <!-- Tab 2: Editable Draft Brief & Checklist -->
+          <div class="tab-content" id="panel-brief" role="tabpanel" hidden>
+            <p class="tab-intro">Edit any line below. Unresolved details stay marked <em>To be confirmed</em>.</p>
+
+            <div id="briefSheet" class="brief-sheet"></div>
+
+            <div class="checklist-section">
+              <div class="section-head">
+                <h3>Deliverables checklist</h3>
+                <span class="muted" id="checklistCount">0 items</span>
+              </div>
+              <div id="checklistItems" class="checklist"></div>
+              <form id="addChecklistForm" class="add-row">
+                <input type="text" id="newChecklistInput" class="text-input" placeholder="Add a deliverable or item to confirm…" maxlength="200" />
+                <button type="submit" class="btn btn-outline btn-sm">Add</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Tab 3: Questions to Send -->
+          <div class="tab-content" id="panel-questions" role="tabpanel" hidden>
+            <p class="tab-intro">Check the questions you want to ask, edit wording inline, then copy and send.</p>
+
+            <div id="questionsList" class="questions-list"></div>
+
+            <form id="addQuestionForm" class="add-row">
+              <input type="text" id="newQuestionInput" class="text-input" placeholder="Add another question for the client…" maxlength="240" />
+              <button type="submit" class="btn btn-outline btn-sm">Add</button>
+            </form>
+
+            <div class="message-preview">
+              <div class="preview-head">
+                <span>Ready-to-send message</span>
+                <button type="button" class="link-btn" data-copy="questions">Copy</button>
+              </div>
+              <pre id="questionsPreview" class="preview-body"></pre>
+            </div>
+          </div>
+
+          <!-- Action Footer -->
+          <div class="copy-footer">
+            <span class="muted">Copy to share:</span>
+            <div class="copy-actions">
+              <button type="button" class="btn btn-outline btn-sm" data-copy="brief">Copy brief</button>
+              <button type="button" class="btn btn-outline btn-sm" data-copy="checklist">Copy checklist</button>
+              <button type="button" class="btn btn-primary btn-sm" data-copy="questions">Copy questions</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>BriefReady</span>
+    <span class="sep">·</span>
+    <span>Team BYTEFORCE · Code of Duty Hackathon</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+    window.__BRIEFREADY_INIT__ = {
+      engine: {{ engine | tojson }}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
